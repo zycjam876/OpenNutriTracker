@@ -1,12 +1,39 @@
 class FDCConst {
-  // Public FDC website. Used only to build the attribution/detail links the
-  // user can tap through to; the app makes no requests to USDA itself — FDC
-  // food data reaches the app through the Supabase backend.
+  // Public FDC website, used to build the attribution/detail links the user
+  // can tap through to. FDC food data normally reaches the app through the
+  // Supabase backend; when the user stores their own FDC API key the app
+  // searches the public API below instead (see FdcDataSource).
   static const fdcWebsiteUrl = "https://fdc.nal.usda.gov/fdc-app.html#";
   static const _fdcFoodDetailPath = "/food-details/";
   static const _fdcFoodDetailNutrientsPath = "/nutrients";
 
   static const fdcDefaultUnit = 'g/ml';
+
+  /// FoodData Central API host and search path. The search is a POST with
+  /// a JSON body and the key travels in the `X-Api-Key` header, so neither
+  /// the search term nor the key ends up in a URL or a server's access log.
+  static const fdcApiHost = 'api.nal.usda.gov';
+  static const fdcApiSearchPath = '/fdc/v1/foods/search';
+  static const fdcApiKeyHeader = 'X-Api-Key';
+  static const fdcApiKeySignupUrl = 'https://fdc.nal.usda.gov/api-key-signup';
+
+  /// FDC API `dataType` values keyed by the backend source code the app
+  /// already uses for them (Settings → Food databases, source chips).
+  static const fdcDataTypeBySourceCode = <String, String>{
+    'fdc_foundation': 'Foundation',
+    'fdc_sr_legacy': 'SR Legacy',
+    'fdc_survey': 'Survey (FNDDS)',
+    'fdc_branded': 'Branded',
+  };
+
+  static String? sourceCodeForDataType(String dataType) {
+    for (final entry in fdcDataTypeBySourceCode.entries) {
+      if (entry.value.toLowerCase() == dataType.toLowerCase()) {
+        return entry.key;
+      }
+    }
+    return null;
+  }
 
   // TODO Make translation keys
   static const Map<int, String> measureUnits = {
