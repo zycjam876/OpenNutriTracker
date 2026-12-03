@@ -172,9 +172,11 @@ void main() {
       // Catches a new read added here without the declaration form being
       // updated to match. A plugin merging one in never reaches this set —
       // that is the separate plugin test below.
+      // Food-log fork: WRITE_NUTRITION lets the diary be written to Health
+      // Connect. This fork is sideloaded, not published on Play.
       expect(
         declared,
-        {'READ_EXERCISE', 'READ_TOTAL_CALORIES_BURNED'},
+        {'READ_EXERCISE', 'READ_TOTAL_CALORIES_BURNED', 'WRITE_NUTRITION'},
         reason:
             'Every declared Health Connect permission has to be justified by '
             'a feature in the Play Console declaration form. Adding one here '
@@ -218,9 +220,11 @@ void main() {
     });
 
     test('nothing is ever written back', () {
+      // Food-log fork: the diary is written as nutrition records, nothing
+      // else.
       expect(
         declared.where((permission) => permission.startsWith('WRITE_')),
-        isEmpty,
+        ['WRITE_NUTRITION'],
       );
     });
   });
@@ -266,7 +270,7 @@ void main() {
         // actually shipped is the last place to be picky about spelling.
         expect(
           healthIn(mergedManifest.readAsStringSync()).kept,
-          {'READ_EXERCISE', 'READ_TOTAL_CALORIES_BURNED'},
+          {'READ_EXERCISE', 'READ_TOTAL_CALORIES_BURNED', 'WRITE_NUTRITION'},
           reason:
               '${mergedManifest.path} ships a health permission set the '
               'repo did not declare, and one the plugin check did not '

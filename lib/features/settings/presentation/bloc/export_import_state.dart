@@ -101,6 +101,17 @@ class JsonImportResultState extends ExportImportState {
   List<Object?> get props => [imported, savedAsCustomMeals, errorMessages];
 }
 
+/// Food-log fork: a meals JSON file was parsed and is waiting for the user
+/// to confirm the entries before anything is written.
+class JsonImportPreviewState extends ExportImportState {
+  final JsonImportPreview preview;
+
+  const JsonImportPreviewState(this.preview);
+
+  @override
+  List<Object?> get props => [preview];
+}
+
 /// JSON meals import produced no successful entries — every entry failed
 /// validation or the JSON itself was malformed.
 class JsonImportErrorState extends ExportImportState {

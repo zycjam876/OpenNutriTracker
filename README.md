@@ -1,3 +1,8 @@
+> **Food-log fork.** This fork adds JSON food-log import (whole days, with
+> micronutrients and a preview) and writes the diary to Health Connect, one
+> record per food with its amount and nutrients. See
+> [docs/food-log-import.md](docs/food-log-import.md) to install and use it.
+
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="assets/icon/ont_banner_top_light.png">

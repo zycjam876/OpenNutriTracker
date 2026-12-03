@@ -1,0 +1,108 @@
+name: Food-log APK
+
+# Food-log fork: builds the installable app (flavor `foodlog`) and publishes
+# it as a GitHub release, so it can be downloaded straight to a phone.
+#
+# Runs on every push to `main` and on demand (Actions tab → Food-log APK →
+# Run workflow). Pushes to other branches build and attach the APK to the
+# run as an artifact without making a release.
+#
+# Signing: every build must be signed with the SAME key, or Android refuses
+# to install an update over the previous version. The key comes from the
+# repository secrets FOODLOG_KEYSTORE_BASE64 + FOODLOG_KEYSTORE_PASSWORD when
+# they exist; otherwise from .github/foodlog/signing-key.b64 (password
+# "foodlog-fork"), a key made only for this fork. That key is public, which
+# is fine for a sideloaded personal build; set the secrets to use a private
+# one (note that switching keys means uninstalling once).
+
+on:
+  push:
+    branches:
+      - main
+      - 'feature/food-log-**'
+  workflow_dispatch:
+
+concurrency:
+  group: foodlog-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Flutter + cache packages
+        uses: ./.github/actions/setup-flutter-cache
+
+      - name: Generate .env
+        # The upstream food database (Supabase) and crash reporting (Sentry)
+        # keys belong to the upstream project. Stubs keep the build working;
+        # Open Food Facts search and barcode scanning do not need them.
+        uses: ./.github/actions/write-env-file
+        with:
+          sentry_dns: ${{ secrets.SENTRY_DNS || 'https://stub@sentry.io/0' }}
+          supabase_project_url: ${{ secrets.SUPABASE_PROJECT_URL || 'https://stub.supabase.co' }}
+          supabase_project_anon_key: ${{ secrets.SUPABASE_PROJECT_ANON_KEY || 'ci-stub' }}
+
+      - name: Write signing config
+        env:
+          KEYSTORE_BASE64: ${{ secrets.FOODLOG_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.FOODLOG_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            printf '%s' "$KEYSTORE_BASE64" | base64 --decode > android/app/foodlog.keystore
+            password="$KEYSTORE_PASSWORD"
+          else
+            base64 --decode .github/foodlog/signing-key.b64 > android/app/foodlog.keystore
+            password="foodlog-fork"
+          fi
+          cat > android/key.properties <<PROPS
+          storePassword=$password
+          keyPassword=$password
+          keyAlias=foodlog
+          storeFile=../app/foodlog.keystore
+          PROPS
+
+      - name: Install Flutter packages
+        run: flutter pub get
+
+      - name: Generate code
+        run: dart run build_runner build --delete-conflicting-outputs
+
+      - name: Build APK
+        run: |
+          flutter build apk --release --flavor foodlog \
+            --build-number=${{ github.run_number }}
+          version=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')
+          echo "APP_VERSION=$version" >> "$GITHUB_ENV"
+          cp build/app/outputs/flutter-apk/app-foodlog-release.apk \
+            "ont-food-log-$version-${{ github.run_number }}.apk"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: ont-food-log-apk
+          path: ont-food-log-*.apk
+
+      - name: Publish release
+        if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="food-log-${APP_VERSION}-${{ github.run_number }}"
+          gh release create "$tag" ont-food-log-*.apk \
+            --target "${{ github.sha }}" \
+            --title "ONT Food Log ${APP_VERSION} (build ${{ github.run_number }})" \
+            --notes "Install: open this page on your Android phone, tap the .apk below, and allow installs from your browser if asked. See docs/food-log-import.md for the import file format." \
+            --latest

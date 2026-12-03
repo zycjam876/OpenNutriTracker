@@ -4,24 +4,37 @@ import 'package:opennutritracker/core/data/dbo/intake_type_dbo.dart';
 import 'package:opennutritracker/core/data/dbo/meal_dbo.dart';
 import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/domain/entity/intake_type_entity.dart';
+import 'package:opennutritracker/core/domain/usecase/sync_nutrition_to_health_usecase.dart';
 
 class IntakeRepository {
   final IntakeDataSource _intakeDataSource;
 
-  IntakeRepository(this._intakeDataSource);
+  /// Food-log fork: told about every write so the diary can be mirrored to
+  /// Health Connect. Null for repositories over another profile's box.
+  final IntakeChangeListener? _changeListener;
+
+  IntakeRepository(
+    this._intakeDataSource, {
+    IntakeChangeListener? changeListener,
+  }) : _changeListener = changeListener;
 
   Future<void> addIntake(IntakeEntity intakeEntity) async {
     final intakeDBO = IntakeDBO.fromIntakeEntity(intakeEntity);
 
     await _intakeDataSource.addIntake(intakeDBO);
+    _changeListener?.onIntakesWritten([intakeEntity]);
   }
 
   Future<void> upsertAllIntakeDBOs(List<IntakeDBO> intakeDBOs) async {
     await _intakeDataSource.upsertAllIntakes(intakeDBOs);
+    _changeListener?.onIntakesWritten(
+      intakeDBOs.map(IntakeEntity.fromIntakeDBO).toList(),
+    );
   }
 
   Future<void> deleteIntake(IntakeEntity intakeEntity) async {
     await _intakeDataSource.deleteIntakeFromId(intakeEntity.id);
+    _changeListener?.onIntakeDeleted(intakeEntity.id);
   }
 
   Future<IntakeEntity?> updateIntake(
@@ -29,7 +42,9 @@ class IntakeRepository {
     Map<String, dynamic> fields,
   ) async {
     var result = await _intakeDataSource.updateIntake(intakeId, fields);
-    return result == null ? null : IntakeEntity.fromIntakeDBO(result);
+    final updated = result == null ? null : IntakeEntity.fromIntakeDBO(result);
+    if (updated != null) _changeListener?.onIntakesWritten([updated]);
+    return updated;
   }
 
   Future<List<IntakeDBO>> getAllIntakesDBO() async {
@@ -85,10 +100,12 @@ class IntakeRepository {
       toMeal: toMeal,
     );
     return rewrites
-        .map((pair) => (
-              IntakeEntity.fromIntakeDBO(pair.$1),
-              IntakeEntity.fromIntakeDBO(pair.$2),
-            ))
+        .map(
+          (pair) => (
+            IntakeEntity.fromIntakeDBO(pair.$1),
+            IntakeEntity.fromIntakeDBO(pair.$2),
+          ),
+        )
         .toList();
   }
 

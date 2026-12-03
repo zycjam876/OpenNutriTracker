@@ -24,4 +24,7 @@ class HealthImportRepository {
 
   Future<double?> getLatestBodyFatPercent() async =>
       await _healthService.readLatestBodyFatPercent();
+
+  Future<bool> requestNutritionWritePermission() async =>
+      await _healthService.requestNutritionWritePermission();
 }

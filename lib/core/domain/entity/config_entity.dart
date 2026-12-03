@@ -97,6 +97,10 @@ class ConfigEntity extends Equatable {
   /// Off until the user opts in, so no health data is read by default.
   final bool healthImportEnabled;
 
+  /// Food-log fork: whether this profile's diary is written to Health
+  /// Connect as nutrition records. Off until the user opts in.
+  final bool healthNutritionWriteEnabled;
+
   /// Share of an imported workout's device-reported energy that counts
   /// toward the daily goal, as a fraction in [minHealthWorkoutKcalMultiplier]
   /// .. [maxHealthWorkoutKcalMultiplier]. Null means the user has not been
@@ -264,6 +268,7 @@ class ConfigEntity extends Equatable {
     this.foodSourceToggles = const <String, bool>{},
     this.isDemoData = false,
     this.healthImportEnabled = false,
+    this.healthNutritionWriteEnabled = false,
     this.healthWorkoutKcalMultiplier,
     this.healthLastImportAt,
     this.healthDeletedWorkouts = const <String, DateTime>{},
@@ -380,6 +385,7 @@ class ConfigEntity extends Equatable {
         : const <String, bool>{},
     isDemoData: dbo.isDemoData ?? false,
     healthImportEnabled: dbo.healthImportEnabled ?? false,
+    healthNutritionWriteEnabled: dbo.healthNutritionWriteEnabled ?? false,
     healthWorkoutKcalMultiplier: _normaliseHealthMultiplier(
       dbo.healthWorkoutKcalMultiplier,
     ),
@@ -491,6 +497,7 @@ class ConfigEntity extends Equatable {
     foodSourceToggles,
     isDemoData,
     healthImportEnabled,
+    healthNutritionWriteEnabled,
     healthWorkoutKcalMultiplier,
     healthLastImportAt,
     healthDeletedWorkouts,

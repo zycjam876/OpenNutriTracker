@@ -527,6 +527,15 @@
   "importMealSuccessLabel": "Meal imported",
   "importMealsCsvAction": "Import meals (csv)",
   "importMealsJsonAction": "Import meals (json)",
+  "importMealsJsonPreviewLabel": "Check these {count} entries before importing:",
+  "@importMealsJsonPreviewLabel": {
+    "description": "Heading above the list of food entries parsed from a JSON file, shown before anything is written to the diary.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importOffFetchFailedLabel": "{count} item(s) could not be fetched from OpenFoodFacts.",
   "importRecipeConfirmContent": "Import this recipe with {count} ingredient(s)?",
   "importRecipeErrorLabel": "Could not parse recipe code",
@@ -1507,6 +1516,26 @@
   "@healthSyncKcalMultiplierValueLabel": {"placeholders": {"percent": {"type": "int"}}},
   "healthSyncSuggestedLabel": "Suggested for you: {percent}%",
   "@healthSyncSuggestedLabel": {"placeholders": {"percent": {"type": "int"}}},
+  "healthSyncWriteNutritionLabel": "Write food diary to {platform}",
+  "@healthSyncWriteNutritionLabel": {
+    "description": "Switch that writes every diary entry to the health store as a nutrition record, one per food with its amount and nutrients.",
+    "placeholders": {
+      "platform": {
+        "type": "String"
+      }
+    }
+  },
+  "healthSyncWriteNutritionSubtitle": "One entry per food, with its amount, macros and nutrients",
+  "healthSyncBackfillLabel": "Send past days",
+  "healthSyncBackfillSubtitle": "Write the last 30 days of your diary again. Entries already sent are replaced, not duplicated.",
+  "healthSyncBackfillDoneLabel": "Sent {count} entries",
+  "@healthSyncBackfillDoneLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "healthSyncImportNowLabel": "Import now",
   "healthSyncLastImportLabel": "Last import: {time}",
   "@healthSyncLastImportLabel": {"placeholders": {"time": {"type": "String"}}},

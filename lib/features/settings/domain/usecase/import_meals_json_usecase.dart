@@ -8,6 +8,7 @@ import 'package:opennutritracker/core/domain/usecase/add_intake_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/add_tracked_day_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_kcal_goal_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_macro_goal_usecase.dart';
+import 'package:opennutritracker/core/domain/entity/intake_entity.dart';
 import 'package:opennutritracker/core/utils/json_meal_importer.dart';
 import 'package:opennutritracker/core/utils/tracked_day_lock.dart';
 
@@ -32,6 +33,33 @@ class ImportMealsJsonResult {
   bool get hasErrors => errorMessages.isNotEmpty;
 }
 
+/// Food-log fork: a parsed file the user has not confirmed yet.
+///
+/// [intakes] are the entries that would be written; [duplicates] counts
+/// entries skipped because the diary already holds them (an earlier import
+/// of the same file); [errorMessages] are per-entry parse problems.
+class JsonImportPreview {
+  final List<IntakeEntity> intakes;
+  final int duplicates;
+  final List<String> errorMessages;
+  final ProfileStamp startedOn;
+
+  const JsonImportPreview({
+    required this.intakes,
+    required this.duplicates,
+    required this.errorMessages,
+    required this.startedOn,
+  });
+
+  /// Parse errors plus a line about skipped duplicates, for the result UI.
+  List<String> get messages => [
+    ...errorMessages,
+    if (duplicates > 0)
+      '$duplicates ${duplicates == 1 ? 'entry was' : 'entries were'} '
+          'already in your diary and skipped',
+  ];
+}
+
 /// Parses a pasted JSON blob, writes the resulting intakes to the diary,
 /// bumps the matching TrackedDay totals so the day card on the home screen
 /// reflects the new entries straight away, and mirrors the CSV importer's
@@ -51,19 +79,34 @@ class ImportMealsJsonUsecase {
   final GetMacroGoalUsecase _getMacroGoalUsecase;
   final CustomMealDataSource _customMealDataSource;
 
+  /// Whether the diary already holds an entry with this id. Imported
+  /// entries get deterministic ids, so this is what makes re-importing the
+  /// same file safe. Null treats every entry as new.
+  final Future<bool> Function(String intakeId)? _intakeExists;
+
   ImportMealsJsonUsecase(
     this._addIntakeUsecase,
     this._addTrackedDayUsecase,
     this._getKcalGoalUsecase,
     this._getMacroGoalUsecase,
-    this._customMealDataSource,
-  );
+    this._customMealDataSource, {
+    Future<bool> Function(String intakeId)? intakeExists,
+  }) : _intakeExists = intakeExists;
 
   /// Picks a `.json` file from disk, validates the content as JSON via
   /// [JsonMealImporter.parse], and writes any successfully-parsed entries.
   /// Returns null when the user cancelled the file picker (mirroring the
   /// CSV importer contract).
   Future<ImportMealsJsonResult?> importFromPickedFile() async {
+    final preview = await previewFromPickedFile();
+    if (preview == null) return null;
+    return commitPreview(preview);
+  }
+
+  /// Food-log fork: picks a file and parses it without writing anything,
+  /// so the user can check the entries first. Null when the picker was
+  /// cancelled.
+  Future<JsonImportPreview?> previewFromPickedFile() async {
     final startedOn = ProfileStamp.now();
     final picked = await FilePicker.pickFile(
       type: FileType.custom,
@@ -74,8 +117,37 @@ class ImportMealsJsonUsecase {
     }
     final file = File(picked.path!);
     final content = await file.readAsString(encoding: utf8);
-    return _importFromJsonString(content, startedOn);
+    return preview(content, startedOn: startedOn);
   }
+
+  /// Parses [jsonContent] and drops entries the diary already holds.
+  Future<JsonImportPreview> preview(
+    String jsonContent, {
+    ProfileStamp? startedOn,
+  }) async {
+    final stamp = startedOn ?? ProfileStamp.now();
+    final parsed = JsonMealImporter.parse(jsonContent);
+    final fresh = <IntakeEntity>[];
+    var duplicates = 0;
+    for (final intake in parsed.intakes) {
+      final exists = _intakeExists;
+      if (exists != null && await exists(intake.id)) {
+        duplicates++;
+      } else {
+        fresh.add(intake);
+      }
+    }
+    return JsonImportPreview(
+      intakes: fresh,
+      duplicates: duplicates,
+      errorMessages: parsed.errors,
+      startedOn: stamp,
+    );
+  }
+
+  /// Writes a confirmed [preview] to the diary.
+  Future<ImportMealsJsonResult> commitPreview(JsonImportPreview preview) =>
+      _write(preview.intakes, preview.messages, preview.startedOn);
 
   /// Parse [jsonContent] and write any successfully-parsed entries. The
   /// return value is null only when [jsonContent] is empty/whitespace.
@@ -87,8 +159,14 @@ class ImportMealsJsonUsecase {
     String jsonContent,
     ProfileStamp startedOn,
   ) async {
-    final parsed = JsonMealImporter.parse(jsonContent);
+    return commitPreview(await preview(jsonContent, startedOn: startedOn));
+  }
 
+  Future<ImportMealsJsonResult> _write(
+    List<IntakeEntity> intakes,
+    List<String> messages,
+    ProfileStamp startedOn,
+  ) async {
     // Pre-compute the names already in the custom-meals box (lower-cased)
     // so we can decide whether to save without hitting the box's linear
     // scan once per entry. The box is typically small (tens of entries),
@@ -103,7 +181,7 @@ class ImportMealsJsonUsecase {
     var savedAsCustomMeals = 0;
 
     var imported = 0;
-    for (final intake in parsed.intakes) {
+    for (final intake in intakes) {
       final written = await withTrackedDayLockOnProfile(() async {
         await _addIntakeUsecase.addIntake(intake);
         await _ensureTrackedDay(intake.dateTime);
@@ -137,7 +215,7 @@ class ImportMealsJsonUsecase {
     return ImportMealsJsonResult(
       imported: imported,
       savedAsCustomMeals: savedAsCustomMeals,
-      errorMessages: parsed.errors,
+      errorMessages: messages,
     );
   }
 

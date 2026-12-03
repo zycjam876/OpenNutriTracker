@@ -130,6 +130,10 @@ class AddConfigUsecase {
     await _configRepository.setConfigHealthImportEnabled(enabled);
   }
 
+  Future<void> setConfigHealthNutritionWriteEnabled(bool enabled) async {
+    await _configRepository.setConfigHealthNutritionWriteEnabled(enabled);
+  }
+
   Future<void> setConfigHealthWorkoutKcalMultiplier(double multiplier) async {
     await _configRepository.setConfigHealthWorkoutKcalMultiplier(multiplier);
   }

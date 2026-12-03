@@ -218,6 +218,10 @@ class ConfigRepository {
     await _configDataSource.setConfigHealthImportEnabled(enabled);
   }
 
+  Future<void> setConfigHealthNutritionWriteEnabled(bool enabled) async {
+    await _configDataSource.setConfigHealthNutritionWriteEnabled(enabled);
+  }
+
   Future<void> setConfigHealthWorkoutKcalMultiplier(double multiplier) async {
     await _configDataSource.setConfigHealthWorkoutKcalMultiplier(multiplier);
   }

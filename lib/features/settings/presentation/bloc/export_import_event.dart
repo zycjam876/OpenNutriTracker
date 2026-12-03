@@ -71,6 +71,16 @@ class ImportMealsJsonEvent extends ExportImportEvent {
   List<Object?> get props => [];
 }
 
+/// Food-log fork: the user confirmed the entries shown in the preview.
+class ConfirmImportMealsJsonEvent extends ExportImportEvent {
+  final JsonImportPreview preview;
+
+  const ConfirmImportMealsJsonEvent(this.preview);
+
+  @override
+  List<Object?> get props => [preview];
+}
+
 /// User picked a JSON file to import as recipes.
 class ImportRecipesJsonEvent extends ExportImportEvent {
   @override

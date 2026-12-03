@@ -59,6 +59,7 @@ class ConfigDataSource {
       merged.mealKcalSharesPct = profile.mealKcalSharesPct;
       merged.dailyWaterGoalMl = profile.dailyWaterGoalMl;
       merged.healthImportEnabled = profile.healthImportEnabled;
+      merged.healthNutritionWriteEnabled = profile.healthNutritionWriteEnabled;
       merged.healthWorkoutKcalMultiplier = profile.healthWorkoutKcalMultiplier;
       merged.healthLastImportAt = profile.healthLastImportAt;
       merged.healthDeletedExternalIds = profile.healthDeletedExternalIds;
@@ -76,6 +77,7 @@ class ConfigDataSource {
       merged.mealKcalSharesPct = null;
       merged.dailyWaterGoalMl = null;
       merged.healthImportEnabled = null;
+      merged.healthNutritionWriteEnabled = null;
       merged.healthWorkoutKcalMultiplier = null;
       merged.healthLastImportAt = null;
       merged.healthDeletedExternalIds = null;
@@ -426,6 +428,10 @@ class ConfigDataSource {
 
   Future<void> setConfigHealthImportEnabled(bool enabled) async {
     await _update((c) => c.healthImportEnabled = enabled);
+  }
+
+  Future<void> setConfigHealthNutritionWriteEnabled(bool enabled) async {
+    await _update((c) => c.healthNutritionWriteEnabled = enabled);
   }
 
   Future<void> setConfigHealthWorkoutKcalMultiplier(double multiplier) async {
