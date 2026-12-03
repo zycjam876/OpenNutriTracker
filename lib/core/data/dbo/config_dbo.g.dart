@@ -48,6 +48,7 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
         foodSourceToggles: (fields[31] as Map?)?.cast<String, bool>(),
         isDemoData: fields[32] as bool?,
         healthImportEnabled: fields[33] as bool?,
+        healthNutritionWriteEnabled: fields[43] as bool?,
         healthWorkoutKcalMultiplier: (fields[34] as num?)?.toDouble(),
         healthLastImportAt: fields[35] as DateTime?,
         healthDeletedExternalIds: (fields[36] as List?)?.cast<String>(),
@@ -66,7 +67,7 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
   @override
   void write(BinaryWriter writer, ConfigDBO obj) {
     writer
-      ..writeByte(43)
+      ..writeByte(44)
       ..writeByte(0)
       ..write(obj.hasAcceptedDisclaimer)
       ..writeByte(1)
@@ -152,7 +153,9 @@ class ConfigDBOAdapter extends TypeAdapter<ConfigDBO> {
       ..writeByte(41)
       ..write(obj.localeSyncSeeded)
       ..writeByte(42)
-      ..write(obj.hasLeftTip);
+      ..write(obj.hasLeftTip)
+      ..writeByte(43)
+      ..write(obj.healthNutritionWriteEnabled);
   }
 
   @override
@@ -211,6 +214,8 @@ ConfigDBO _$ConfigDBOFromJson(Map<String, dynamic> json) =>
             ?.map((k, e) => MapEntry(k, e as bool)),
         isDemoData: json['isDemoData'] as bool?,
         healthImportEnabled: json['healthImportEnabled'] as bool?,
+        healthNutritionWriteEnabled:
+            json['healthNutritionWriteEnabled'] as bool?,
         healthWorkoutKcalMultiplier:
             (json['healthWorkoutKcalMultiplier'] as num?)?.toDouble(),
         healthLastImportAt: json['healthLastImportAt'] == null
@@ -282,6 +287,7 @@ Map<String, dynamic> _$ConfigDBOToJson(ConfigDBO instance) => <String, dynamic>{
   'trackedDaysOffsetMinutes': instance.trackedDaysOffsetMinutes,
   'localeSyncSeeded': instance.localeSyncSeeded,
   'hasLeftTip': instance.hasLeftTip,
+  'healthNutritionWriteEnabled': instance.healthNutritionWriteEnabled,
 };
 
 const _$AppThemeDBOEnumMap = {

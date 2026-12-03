@@ -97,6 +97,14 @@ android {
         full {
             dimension "version"
         }
+        // Food-log fork: the build installed from this fork's GitHub
+        // releases. Its own applicationId, so it sits next to a Play Store
+        // OpenNutriTracker instead of clashing with it.
+        foodlog {
+            dimension "version"
+            applicationIdSuffix ".foodlog"
+            versionNameSuffix "-foodlog"
+        }
     }
     buildTypes {
         release {

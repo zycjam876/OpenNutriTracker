@@ -24,4 +24,7 @@ class NoopHealthService implements HealthService {
 
   @override
   Future<double?> readLatestBodyFatPercent() async => null;
+
+  @override
+  Future<bool> requestNutritionWritePermission() async => false;
 }

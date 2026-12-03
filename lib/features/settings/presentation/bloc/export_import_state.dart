@@ -101,6 +101,17 @@ class JsonImportResultState extends ExportImportState {
   List<Object?> get props => [imported, savedAsCustomMeals, errorMessages];
 }
 
+/// Food-log fork: a meals JSON file was parsed and is waiting for the user
+/// to confirm the entries before anything is written.
+class JsonImportPreviewState extends ExportImportState {
+  final JsonImportPreview preview;
+
+  const JsonImportPreviewState(this.preview);
+
+  @override
+  List<Object?> get props => [preview];
+}
+
 /// JSON meals import produced no successful entries — every entry failed
 /// validation or the JSON itself was malformed.
 class JsonImportErrorState extends ExportImportState {
@@ -136,4 +147,31 @@ class RecipeJsonImportErrorState extends ExportImportState {
 
   @override
   List<Object?> get props => [errorMessages];
+}
+
+/// Food-log fork: a workout file was parsed and waits for confirmation.
+class WorkoutImportPreviewState extends ExportImportState {
+  final WorkoutImportPreview preview;
+
+  const WorkoutImportPreviewState(this.preview);
+
+  @override
+  List<Object?> get props => [preview];
+}
+
+/// Food-log fork: workout exercises written, and how many tracker sessions
+/// they replaced.
+class WorkoutImportResultState extends ExportImportState {
+  final int imported;
+  final int replacedTrackerSessions;
+  final List<String> errorMessages;
+
+  const WorkoutImportResultState({
+    required this.imported,
+    required this.replacedTrackerSessions,
+    required this.errorMessages,
+  });
+
+  @override
+  List<Object?> get props => [imported, replacedTrackerSessions, errorMessages];
 }

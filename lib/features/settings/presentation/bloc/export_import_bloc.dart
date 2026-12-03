@@ -10,6 +10,7 @@ import 'package:opennutritracker/features/settings/domain/usecase/import_meals_c
 import 'package:opennutritracker/features/settings/domain/usecase/import_meals_json_usecase.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/import_recipes_csv_usecase.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/import_recipes_json_usecase.dart';
+import 'package:opennutritracker/features/settings/domain/usecase/import_workouts_json_usecase.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 
 part 'export_import_event.dart';
@@ -44,6 +45,10 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
   final ImportRecipesJsonUsecase _importRecipesJsonUsecase;
   final SettingsBloc _settingsBloc;
 
+  /// Food-log fork: workout log import. Optional so existing callers and
+  /// tests that build the bloc without it keep working.
+  final ImportWorkoutsJsonUsecase? _importWorkoutsJsonUsecase;
+
   ExportImportBloc(
     this._exportDataUsecase,
     this._importDataUsecase,
@@ -53,8 +58,52 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
     this._downloadSampleJsonUsecase,
     this._importMealsJsonUsecase,
     this._importRecipesJsonUsecase,
-    this._settingsBloc,
-  ) : super(ExportImportInitial()) {
+    this._settingsBloc, {
+    ImportWorkoutsJsonUsecase? importWorkoutsJsonUsecase,
+  }) : _importWorkoutsJsonUsecase = importWorkoutsJsonUsecase,
+       super(ExportImportInitial()) {
+    on<ImportWorkoutsJsonEvent>((event, emit) async {
+      final usecase = _importWorkoutsJsonUsecase;
+      if (usecase == null) return;
+      try {
+        emit(ExportImportLoadingState());
+        final preview = await usecase.previewFromPickedFile();
+        if (preview == null) {
+          emit(ExportImportInitial());
+        } else if (preview.entries.isEmpty) {
+          emit(JsonImportErrorState(preview.messages));
+        } else {
+          emit(WorkoutImportPreviewState(preview));
+        }
+      } catch (e, stackTrace) {
+        _log.severe('Import workouts JSON failed', e, stackTrace);
+        emit(JsonImportErrorState([e.toString()]));
+      }
+    });
+
+    on<ConfirmImportWorkoutsJsonEvent>((event, emit) async {
+      final usecase = _importWorkoutsJsonUsecase;
+      if (usecase == null) return;
+      try {
+        emit(ExportImportLoadingState());
+        final result = await usecase.commitPreview(event.preview);
+        if (result.imported == 0) {
+          emit(JsonImportErrorState(result.errorMessages));
+        } else {
+          emit(
+            WorkoutImportResultState(
+              imported: result.imported,
+              replacedTrackerSessions: result.replacedTrackerSessions,
+              errorMessages: result.errorMessages,
+            ),
+          );
+        }
+      } catch (e, stackTrace) {
+        _log.severe('Import workouts JSON failed', e, stackTrace);
+        emit(JsonImportErrorState([e.toString()]));
+      }
+    });
+
     on<ExportDataEvent>((event, emit) async {
       try {
         emit(ExportImportLoadingState());
@@ -117,11 +166,13 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
           // User cancelled the file picker — go back to initial.
           emit(ExportImportInitial());
         } else {
-          emit(CsvImportResultState(
-            imported: result.imported,
-            skipped: result.skipped,
-            anyHadBarcode: result.anyImportedHadBarcode,
-          ));
+          emit(
+            CsvImportResultState(
+              imported: result.imported,
+              skipped: result.skipped,
+              anyHadBarcode: result.anyImportedHadBarcode,
+            ),
+          );
         }
       } catch (e, stackTrace) {
         _log.severe('Import meals CSV failed', e, stackTrace);
@@ -136,10 +187,12 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
         if (result == null) {
           emit(ExportImportInitial());
         } else {
-          emit(RecipeCsvImportResultState(
-            imported: result.imported,
-            skipped: result.skippedRows,
-          ));
+          emit(
+            RecipeCsvImportResultState(
+              imported: result.imported,
+              skipped: result.skippedRows,
+            ),
+          );
         }
       } catch (e, stackTrace) {
         _log.severe('Import recipes CSV failed', e, stackTrace);
@@ -160,8 +213,7 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
     on<DownloadSampleRecipesCsvEvent>((event, emit) async {
       try {
         emit(ExportImportLoadingState());
-        final saved =
-            await _downloadSampleCsvUsecase.downloadRecipeSample();
+        final saved = await _downloadSampleCsvUsecase.downloadRecipeSample();
         emit(saved ? ExportImportSuccess() : ExportImportInitial());
       } catch (e, stackTrace) {
         emit(_failed('Download recipes CSV sample', e, stackTrace));
@@ -181,18 +233,37 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
     on<ImportMealsJsonEvent>((event, emit) async {
       try {
         emit(ExportImportLoadingState());
-        final result = await _importMealsJsonUsecase.importFromPickedFile();
-        if (result == null) {
+        final preview = await _importMealsJsonUsecase.previewFromPickedFile();
+        if (preview == null) {
           // User cancelled the file picker.
           emit(ExportImportInitial());
-        } else if (result.imported == 0) {
+        } else if (preview.intakes.isEmpty) {
+          emit(JsonImportErrorState(preview.messages));
+        } else {
+          emit(JsonImportPreviewState(preview));
+        }
+      } catch (e, stackTrace) {
+        _log.severe('Import meals JSON failed', e, stackTrace);
+        emit(JsonImportErrorState([e.toString()]));
+      }
+    });
+
+    on<ConfirmImportMealsJsonEvent>((event, emit) async {
+      try {
+        emit(ExportImportLoadingState());
+        final result = await _importMealsJsonUsecase.commitPreview(
+          event.preview,
+        );
+        if (result.imported == 0) {
           emit(JsonImportErrorState(result.errorMessages));
         } else {
-          emit(JsonImportResultState(
-            imported: result.imported,
-            savedAsCustomMeals: result.savedAsCustomMeals,
-            errorMessages: result.errorMessages,
-          ));
+          emit(
+            JsonImportResultState(
+              imported: result.imported,
+              savedAsCustomMeals: result.savedAsCustomMeals,
+              errorMessages: result.errorMessages,
+            ),
+          );
         }
       } catch (e, stackTrace) {
         _log.severe('Import meals JSON failed', e, stackTrace);
@@ -209,11 +280,13 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
         } else if (result.imported == 0) {
           emit(RecipeJsonImportErrorState(result.errorMessages));
         } else {
-          emit(RecipeJsonImportResultState(
-            imported: result.imported,
-            skipped: result.skippedRecipes,
-            errorMessages: result.errorMessages,
-          ));
+          emit(
+            RecipeJsonImportResultState(
+              imported: result.imported,
+              skipped: result.skippedRecipes,
+              errorMessages: result.errorMessages,
+            ),
+          );
         }
       } catch (e, stackTrace) {
         _log.severe('Import recipes JSON failed', e, stackTrace);
@@ -226,8 +299,7 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
         emit(ExportImportLoadingState());
         // Reuses the meals download usecase shape — recipes share the
         // same single-file save flow.
-        final saved =
-            await _downloadSampleJsonUsecase.downloadRecipeSample();
+        final saved = await _downloadSampleJsonUsecase.downloadRecipeSample();
         emit(saved ? ExportImportSuccess() : ExportImportInitial());
       } catch (e, stackTrace) {
         emit(_failed('Download recipes JSON sample', e, stackTrace));

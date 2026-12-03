@@ -3,6 +3,7 @@ import 'package:get_it/get_it.dart';
 import 'package:opennutritracker/core/data/data_source/config_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/custom_activity_template_data_source.dart';
 import 'package:opennutritracker/core/data/data_source/favourite_meal_data_source.dart';
+import 'package:opennutritracker/core/data/data_source/health/health_connect_nutrition_writer.dart';
 import 'package:opennutritracker/core/data/data_source/health/health_service.dart';
 import 'package:opennutritracker/core/data/data_source/health/health_service_factory.dart';
 import 'package:opennutritracker/core/data/data_source/remote_search_cache_data_source.dart';
@@ -50,6 +51,7 @@ import 'package:opennutritracker/core/domain/usecase/delete_water_intake_usecase
 import 'package:opennutritracker/core/domain/usecase/delete_weight_log_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_all_recipes_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/sync_nutrition_to_health_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_custom_activity_templates_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_favourite_meals_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_intake_usecase.dart';
@@ -80,6 +82,8 @@ import 'package:opennutritracker/core/utils/tracked_day_reconciler.dart';
 import 'package:opennutritracker/core/utils/env.dart';
 import 'package:http/http.dart' as http;
 import 'package:opennutritracker/core/utils/ai_credential_storage.dart';
+import 'package:opennutritracker/core/utils/fdc_api_key_storage.dart';
+import 'package:opennutritracker/features/add_meal/data/data_sources/fdc_data_source.dart';
 import 'package:opennutritracker/features/add_meal/data/meal_items_api_factory.dart';
 import 'package:opennutritracker/features/add_meal/data/model_meal_photo_interpreter.dart';
 import 'package:opennutritracker/features/add_meal/data/model_meal_text_interpreter.dart';
@@ -138,6 +142,7 @@ import 'package:opennutritracker/features/settings/domain/usecase/export_data_us
 import 'package:opennutritracker/features/settings/domain/usecase/import_data_usecase.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/import_meals_csv_usecase.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/import_meals_json_usecase.dart';
+import 'package:opennutritracker/features/settings/domain/usecase/import_workouts_json_usecase.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/import_recipes_csv_usecase.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/custom_meals_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/export_import_bloc.dart';
@@ -162,6 +167,7 @@ Future<void> initLocator() async {
     () => secureAppStorageProvider,
   );
   locator.registerLazySingleton<HiveDBProvider>(() => hiveDBProvider);
+  locator.registerLazySingleton<FdcApiKeyStorage>(() => FdcApiKeyStorage());
   locator.registerLazySingleton<AiCredentialStorage>(
     () => AiCredentialStorage(),
   );
@@ -236,9 +242,7 @@ Future<void> initLocator() async {
   // The iOS home-screen widget's App Group copy. One instance for Home,
   // the language picker, delete-all and the profile switch, so they share
   // the App Group it resolves once from the bundle id.
-  locator.registerLazySingleton<CalorieWidgetStore>(
-    HomeWidgetCalorieStore.new,
-  );
+  locator.registerLazySingleton<CalorieWidgetStore>(HomeWidgetCalorieStore.new);
 
   // Cache manager
   locator.registerLazySingleton<CacheManager>(
@@ -330,21 +334,21 @@ Future<void> initLocator() async {
       locator(),
       locator(),
       locator(), // SettingsBloc: today's goals after an import (#1363)
+      importWorkoutsJsonUsecase: locator(),
     ),
   );
   // Lazy singleton: shared between RecipesPage's Custom Meals tab and the
   // create-from-popup flow on the same tab — both must mutate / observe the
   // same instance so the list refreshes after a new entry is created.
   locator.registerLazySingleton<CustomMealsBloc>(
-    () =>
-        CustomMealsBloc(
-          locator(),
-          locator(),
-          locator(),
-          locator(),
-          locator(),
-          locator(),
-        ),
+    () => CustomMealsBloc(
+      locator(),
+      locator(),
+      locator(),
+      locator(),
+      locator(),
+      locator(),
+    ),
   );
 
   locator.registerFactory<ActivitiesBloc>(() => ActivitiesBloc(locator()));
@@ -507,6 +511,24 @@ Future<void> initLocator() async {
       locator(),
       locator(),
       locator(),
+      absorbTrackerSession: (workout, creditedKcal) =>
+          locator<ImportWorkoutsJsonUsecase>().absorbTrackerSession(
+            externalId: workout.id,
+            start: workout.start,
+            end: workout.end,
+            creditedKcal: creditedKcal,
+          ),
+    ),
+  );
+  locator.registerLazySingleton<ImportWorkoutsJsonUsecase>(
+    () => ImportWorkoutsJsonUsecase(
+      locator(),
+      locator(),
+      locator(),
+      locator(),
+      locator(),
+      locator(),
+      locator(),
     ),
   );
   locator.registerLazySingleton<DeleteUserActivityUsecase>(
@@ -615,6 +637,8 @@ Future<void> initLocator() async {
       locator(),
       locator(),
       locator(),
+      intakeExists: (id) async =>
+          await locator<IntakeRepository>().getIntakeById(id) != null,
     ),
   );
   locator.registerLazySingleton(() => ImportRecipesJsonUsecase(locator()));
@@ -643,11 +667,28 @@ Future<void> initLocator() async {
   locator.registerLazySingleton<UserRepository>(
     () => UserRepository(locator()),
   );
+  // Food-log fork: the diary's writes are mirrored to Health Connect.
+  locator.registerLazySingleton<HealthConnectNutritionWriter>(
+    () => HealthConnectNutritionWriter(),
+  );
+  locator.registerLazySingleton<SyncNutritionToHealthUsecase>(
+    () => SyncNutritionToHealthUsecase(locator(), locator(), locator()),
+  );
   locator.registerLazySingleton<IntakeRepository>(
-    () => IntakeRepository(locator()),
+    () => IntakeRepository(
+      locator(),
+      changeListener: locator<SyncNutritionToHealthUsecase>(),
+    ),
   );
   locator.registerLazySingleton<ProductsRepository>(
-    () => ProductsRepository(locator(), locator()),
+    () => ProductsRepository(
+      locator(),
+      locator(),
+      fdcDataSource: locator<FdcDataSource>(),
+      fdcApiKeyStorage: locator<FdcApiKeyStorage>(),
+      foodSourceToggles: () =>
+          locator<ConfigDataSource>().getFoodSourceToggles(),
+    ),
   );
   locator.registerLazySingleton<UserActivityRepository>(
     () => UserActivityRepository(locator()),
@@ -702,6 +743,7 @@ Future<void> initLocator() async {
   );
   locator.registerLazySingleton<OFFDataSource>(() => OFFDataSource());
   locator.registerLazySingleton<SpFoodDataSource>(() => SpFoodDataSource());
+  locator.registerLazySingleton<FdcDataSource>(() => FdcDataSource());
   locator.registerLazySingleton(() => TrackedDayDataSource(hiveDBProvider));
   locator.registerLazySingleton<WeightLogDataSource>(
     () => WeightLogDataSource(hiveDBProvider),

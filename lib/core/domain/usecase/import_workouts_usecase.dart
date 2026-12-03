@@ -88,14 +88,24 @@ class ImportWorkoutsUsecase {
   /// to, which nothing else exposes.
   final HiveDBProvider _hiveDBProvider;
 
+  /// Food-log fork: offered each new session before it is filed, under the
+  /// tracked-day lock, with the energy it would credit. Answering true
+  /// means the session was folded into a workout imported from a file
+  /// (`ImportWorkoutsJsonUsecase.absorbTrackerSession`) and must not be
+  /// filed on its own.
+  final Future<bool> Function(ExternalWorkout workout, double creditedKcal)?
+  _absorbTrackerSession;
+
   ImportWorkoutsUsecase(
     this._healthImportRepository,
     this._configRepository,
     this._userActivityRepository,
     this._getPhysicalActivityUsecase,
     this._logUserActivityUsecase,
-    this._hiveDBProvider,
-  );
+    this._hiveDBProvider, {
+    Future<bool> Function(ExternalWorkout workout, double creditedKcal)?
+    absorbTrackerSession,
+  }) : _absorbTrackerSession = absorbTrackerSession;
 
   /// Runs an import if one is due, swallowing failures.
   ///
@@ -221,6 +231,15 @@ class ImportWorkoutsUsecase {
         // config this run started with: a boundary move in between would
         // otherwise credit the day the workout was listed under before
         // it (#1317).
+        final absorb = _absorbTrackerSession;
+        if (absorb != null &&
+            await absorb(
+              workout,
+              workout.energyBurnedKcal! *
+                  config.effectiveHealthWorkoutKcalMultiplier,
+            )) {
+          return true;
+        }
         final offsetMinutes =
             (await _configRepository.getConfig()).dayStartOffsetTotalMinutes;
         await _logUserActivityUsecase.logActivity(
@@ -324,7 +343,7 @@ class ImportWorkoutsUsecase {
     ExternalWorkout workout,
     Map<String, PhysicalActivityEntity> activityByCode,
   ) {
-    final code = _compendiumCodeByWorkoutType[workout.activityTypeName];
+    final code = compendiumCodeByWorkoutType[workout.activityTypeName];
     final activity = code == null ? null : activityByCode[code];
     if (activity != null) return activity;
     return PhysicalActivityEntity.customNamed(
@@ -347,7 +366,7 @@ class ImportWorkoutsUsecase {
 /// activity list this app ships. Codes are the ones from
 /// `PhysicalActivityDataSource`; unlisted types fall back to a Custom
 /// activity.
-const _compendiumCodeByWorkoutType = <String, String>{
+const compendiumCodeByWorkoutType = <String, String>{
   'AMERICAN_FOOTBALL': '15230',
   'ARCHERY': '15010',
   'BADMINTON': '15030',

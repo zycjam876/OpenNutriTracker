@@ -283,6 +283,16 @@ class HealthPackageService implements HealthService {
   }
 
   @override
+  Future<bool> requestNutritionWritePermission() async {
+    // Health Connect only: the diary mirror is an Android feature.
+    if (_platform != HealthTargetPlatform.android) return false;
+    return await _health.requestAuthorization(
+      const [HealthDataType.NUTRITION],
+      permissions: const [HealthDataAccess.WRITE],
+    );
+  }
+
+  @override
   Future<double?> readLatestBodyFatPercent() async {
     // Android holds no body-fat permission — Play refused it as excessive for
     // what this app does. Null is the same answer the calculator already got

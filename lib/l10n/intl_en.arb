@@ -233,6 +233,17 @@
   "@additionalInfoLabelSource": {"placeholders": {"sourceName": {"type": "String"}}},
   "foodSourcesAlwaysEnabledLabel": "Always enabled",
   "foodSourcesHelpText": "Search results come from these food databases. Open Food Facts powers the product and barcode search and is always enabled.",
+  "foodSourcesFdcKeyLabel": "USDA FoodData Central API key",
+  "foodSourcesFdcKeySetLabel": "Key saved. USDA foods are searched directly.",
+  "foodSourcesFdcKeyNotSetLabel": "Not set. Add your free key to search USDA directly.",
+  "foodSourcesFdcKeyDialogText": "Paste your free key from fdc.nal.usda.gov. It stays on this device and is sent only to USDA.",
+  "foodSourcesFdcKeyHint": "API key",
+  "foodSourcesFdcKeyGetKeyLabel": "Get a free key",
+  "foodSourcesFdcKeyRemoveLabel": "Remove key",
+  "foodSourcesFdcKeyRejected": "USDA rejected this key. Check it and try again.",
+  "foodSourcesFdcKeySaved": "Key saved and checked with USDA.",
+  "foodSourcesFdcKeySavedUnchecked": "Key saved, but USDA could not be reached to check it.",
+  "foodSourcesFdcKeyRemoved": "Key removed.",
   "machineTranslatedNameHint": "Name translated automatically",
   "measureUnitBar": "{count, plural, one{bar} other{bars}}",
   "@measureUnitBar": {"placeholders": {"count": {"type": "num"}}},
@@ -527,6 +538,49 @@
   "importMealSuccessLabel": "Meal imported",
   "importMealsCsvAction": "Import meals (csv)",
   "importMealsJsonAction": "Import meals (json)",
+  "importMealsJsonPreviewLabel": "Check these {count} entries before importing:",
+  "@importMealsJsonPreviewLabel": {
+    "description": "Heading above the list of food entries parsed from a JSON file, shown before anything is written to the diary.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importWorkoutsJsonAction": "Import workouts (json)",
+  "@importWorkoutsJsonAction": {
+    "description": "Button in the JSON import dialog that picks a workout log file."
+  },
+  "importWorkoutsJsonPreviewLabel": "Check these {count} exercises before importing:",
+  "@importWorkoutsJsonPreviewLabel": {
+    "description": "Heading above the exercises parsed from a workout JSON file, shown before anything is written.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importWorkoutsReplacesTrackerLabel": "Replaces {count} tracker session(s); their calories are split across these exercises.",
+  "@importWorkoutsReplacesTrackerLabel": {
+    "description": "Note in the workout import preview when tracker sessions from Health Connect will be combined with the file's exercises.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importWorkoutsEnergyTracker": "from tracker",
+  "@importWorkoutsEnergyTracker": {
+    "description": "Workout import preview: this exercise's calories are a share of the fitness tracker's measurement."
+  },
+  "importWorkoutsEnergyEstimated": "estimated",
+  "@importWorkoutsEnergyEstimated": {
+    "description": "Workout import preview: this exercise's calories are estimated from its MET value until tracker data arrives."
+  },
+  "importWorkoutsEnergyGiven": "from file",
+  "@importWorkoutsEnergyGiven": {
+    "description": "Workout import preview: this exercise's calories were written in the file."
+  },
   "importOffFetchFailedLabel": "{count} item(s) could not be fetched from OpenFoodFacts.",
   "importRecipeConfirmContent": "Import this recipe with {count} ingredient(s)?",
   "importRecipeErrorLabel": "Could not parse recipe code",
@@ -1507,6 +1561,26 @@
   "@healthSyncKcalMultiplierValueLabel": {"placeholders": {"percent": {"type": "int"}}},
   "healthSyncSuggestedLabel": "Suggested for you: {percent}%",
   "@healthSyncSuggestedLabel": {"placeholders": {"percent": {"type": "int"}}},
+  "healthSyncWriteNutritionLabel": "Write food diary to {platform}",
+  "@healthSyncWriteNutritionLabel": {
+    "description": "Switch that writes every diary entry to the health store as a nutrition record, one per food with its amount and nutrients.",
+    "placeholders": {
+      "platform": {
+        "type": "String"
+      }
+    }
+  },
+  "healthSyncWriteNutritionSubtitle": "One entry per food, with its amount, macros and nutrients",
+  "healthSyncBackfillLabel": "Send past days",
+  "healthSyncBackfillSubtitle": "Write the last 30 days of your diary again. Entries already sent are replaced, not duplicated.",
+  "healthSyncBackfillDoneLabel": "Sent {count} entries",
+  "@healthSyncBackfillDoneLabel": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "healthSyncImportNowLabel": "Import now",
   "healthSyncLastImportLabel": "Last import: {time}",
   "@healthSyncLastImportLabel": {"placeholders": {"time": {"type": "String"}}},

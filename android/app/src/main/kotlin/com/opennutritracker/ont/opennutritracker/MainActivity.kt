@@ -105,6 +105,46 @@ class MainActivity : FlutterFragmentActivity() {
                             applicationContext,
                         )
                     }
+                    "hasNutritionWritePermission" -> answerFromHealthConnect(result) {
+                        HealthConnectNutritionWriter.hasNutritionWritePermission(
+                            applicationContext,
+                        )
+                    }
+                    "upsertNutrition" -> {
+                        val entries = call.argument<List<Map<String, Any?>>>("entries")
+                        if (entries == null) {
+                            result.error(
+                                "invalid_arguments",
+                                "upsertNutrition needs entries",
+                                null,
+                            )
+                            return@setMethodCallHandler
+                        }
+                        answerFromHealthConnect(result) {
+                            HealthConnectNutritionWriter.upsertNutrition(
+                                applicationContext,
+                                entries,
+                            )
+                        }
+                    }
+                    "deleteNutrition" -> {
+                        val ids = call.argument<List<String>>("clientRecordIds")
+                        if (ids == null) {
+                            result.error(
+                                "invalid_arguments",
+                                "deleteNutrition needs clientRecordIds",
+                                null,
+                            )
+                            return@setMethodCallHandler
+                        }
+                        answerFromHealthConnect(result) {
+                            HealthConnectNutritionWriter.deleteNutrition(
+                                applicationContext,
+                                ids,
+                            )
+                            null
+                        }
+                    }
                     else -> result.notImplemented()
                 }
             }

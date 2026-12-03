@@ -220,6 +220,11 @@ class ConfigDBO extends HiveObject {
   // (`DeleteAllUserDataUsecase`). Null means no tip.
   @HiveField(42)
   bool? hasLeftTip;
+  // Food-log fork: write this profile's diary to Health Connect as one
+  // nutrition record per food. Null means never enabled, which reads as off.
+  // Personal, like healthImportEnabled: each profile is a different person.
+  @HiveField(43)
+  bool? healthNutritionWriteEnabled;
 
   ConfigDBO(
     this.hasAcceptedDisclaimer,
@@ -253,6 +258,7 @@ class ConfigDBO extends HiveObject {
     this.foodSourceToggles,
     this.isDemoData,
     this.healthImportEnabled,
+    this.healthNutritionWriteEnabled,
     this.healthWorkoutKcalMultiplier,
     this.healthLastImportAt,
     this.healthDeletedExternalIds,

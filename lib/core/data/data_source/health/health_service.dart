@@ -28,4 +28,8 @@ abstract class HealthService {
   /// Null when nothing is recorded or the read was not permitted — the
   /// suggestion calculator treats that as "fall back to BMI".
   Future<double?> readLatestBodyFatPercent();
+
+  /// Food-log fork: asks for permission to write nutrition records, so the
+  /// diary can be mirrored to Health Connect. False where unsupported.
+  Future<bool> requestNutritionWritePermission();
 }

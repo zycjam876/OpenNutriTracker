@@ -9,6 +9,7 @@ import 'package:opennutritracker/core/domain/entity/config_entity.dart';
 import 'package:opennutritracker/core/domain/usecase/get_config_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/get_user_usecase.dart';
 import 'package:opennutritracker/core/domain/usecase/import_workouts_usecase.dart';
+import 'package:opennutritracker/core/domain/usecase/sync_nutrition_to_health_usecase.dart';
 import 'package:opennutritracker/core/presentation/sources_screen.dart';
 import 'package:opennutritracker/core/styles/dimens.dart';
 import 'package:opennutritracker/core/utils/calc/workout_compensation_calc.dart';
@@ -79,6 +80,9 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
 
   bool _importEnabled = false;
 
+  /// Food-log fork: whether the diary is mirrored to Health Connect.
+  bool _nutritionWriteEnabled = false;
+
   /// The stored credit, null until the user opts in. Kept apart from
   /// [_multiplier] so the enable flow knows whether to seed a suggestion.
   double? _storedMultiplier;
@@ -103,6 +107,7 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
     setState(() {
       _isAvailable = isAvailable;
       _importEnabled = config.healthImportEnabled;
+      _nutritionWriteEnabled = config.healthNutritionWriteEnabled;
       _storedMultiplier = config.healthWorkoutKcalMultiplier;
       _multiplier = config.effectiveHealthWorkoutKcalMultiplier;
       _lastImportAt = config.healthLastImportAt;
@@ -191,6 +196,73 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
       _showMessage(
         S.of(context).healthSyncPermissionDeniedLabel(healthPlatformName),
       );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Food-log fork: turns writing the diary to Health Connect on or off.
+  /// Turning it on asks for the write permission, then sends the last 30
+  /// days so Google Health has the recent log straight away.
+  Future<void> _onNutritionWriteChanged(bool enabled) async {
+    if (!enabled) {
+      setState(() => _nutritionWriteEnabled = false);
+      await locator<SettingsBloc>().setHealthNutritionWriteEnabled(false);
+      return;
+    }
+    setState(() => _busy = true);
+    try {
+      await locator<HealthImportRepository>().requestNutritionWritePermission();
+      final granted = await locator<SyncNutritionToHealthUsecase>()
+          .hasWritePermission();
+      if (!mounted) return;
+      if (!granted) {
+        _showMessage(
+          S.of(context).healthSyncPermissionDeniedLabel(healthPlatformName),
+        );
+        return;
+      }
+      await locator<SettingsBloc>().setHealthNutritionWriteEnabled(true);
+      if (!mounted) return;
+      setState(() => _nutritionWriteEnabled = true);
+      await _runBackfill();
+    } catch (error, stackTrace) {
+      _log.warning('Enabling nutrition write failed', error, stackTrace);
+      if (!mounted) return;
+      _showMessage(
+        S.of(context).healthSyncPermissionDeniedLabel(healthPlatformName),
+      );
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  /// Writes the last 30 days of the diary. Entries already written are
+  /// replaced (same clientRecordId), so this is safe to repeat.
+  Future<void> _runBackfill() async {
+    final now = DateTime.now();
+    final to = DateTime(now.year, now.month, now.day + 1);
+    final from = to.subtract(const Duration(days: 31));
+    try {
+      final count = await locator<SyncNutritionToHealthUsecase>().syncRange(
+        from: from,
+        to: to,
+      );
+      if (!mounted) return;
+      _showMessage(S.of(context).healthSyncBackfillDoneLabel(count));
+    } catch (error, stackTrace) {
+      _log.warning('Sending past days failed', error, stackTrace);
+      if (!mounted) return;
+      _showMessage(
+        S.of(context).healthSyncPermissionDeniedLabel(healthPlatformName),
+      );
+    }
+  }
+
+  Future<void> _onBackfillPressed() async {
+    setState(() => _busy = true);
+    try {
+      await _runBackfill();
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -357,6 +429,34 @@ class _HealthSyncScreenState extends State<HealthSyncScreen> {
                     onTap: _onImportNowPressed,
                   ),
                 ),
+                if (Platform.isAndroid) ...[
+                  const Divider(),
+                  Semantics(
+                    identifier: 'health-sync-write-nutrition',
+                    child: SwitchListTile(
+                      secondary: const Icon(Icons.restaurant_rounded),
+                      title: Text(
+                        s.healthSyncWriteNutritionLabel(healthPlatformName),
+                      ),
+                      subtitle: Text(s.healthSyncWriteNutritionSubtitle),
+                      value: _nutritionWriteEnabled,
+                      onChanged: _isAvailable && !_busy
+                          ? _onNutritionWriteChanged
+                          : null,
+                    ),
+                  ),
+                  Semantics(
+                    identifier: 'health-sync-backfill',
+                    child: ListTile(
+                      leading: const Icon(Icons.upload_rounded),
+                      title: Text(s.healthSyncBackfillLabel),
+                      subtitle: Text(s.healthSyncBackfillSubtitle),
+                      enabled: _isAvailable && _nutritionWriteEnabled && !_busy,
+                      onTap: _onBackfillPressed,
+                    ),
+                  ),
+                  const Divider(),
+                ],
                 // Health Connect can send the user straight here to ask what
                 // the app wants their data for (#927), and the policy is the
                 // rest of that answer. Reachable from settings too, but a
