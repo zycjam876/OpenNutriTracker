@@ -117,6 +117,60 @@ fingerprint of its date, time, meal, name, amount and unit. Importing the
 same file again skips entries already in the diary and says how many it
 skipped. Two identical items in one file still count as two.
 
+## Import a workout log
+
+Settings → Import custom food data → **JSON** → **Import workouts (json)** →
+pick the file → check the list → **Import**.
+
+Use it when a workout wasn't tracked, or when the tracker's auto-detected
+session is wrong or too thin. Each exercise becomes its own activity in the
+diary, named with its details (for example
+`Goblet squat (3x10 @ 35 lb)`).
+
+```json
+{
+  "workouts": [
+    {
+      "id": "2026-12-04-gym",
+      "date": "2026-12-04",
+      "time": "16:50",
+      "exercises": [
+        {"name": "Treadmill incline walk", "details": "1 mi, 3.5 mph, 10%",
+         "minutes": 20, "activity": "WALKING_TREADMILL"},
+        {"name": "Goblet squat", "details": "3x10 @ 35 lb",
+         "minutes": 10, "activity": "STRENGTH_TRAINING"},
+        {"name": "Peloton core", "minutes": 10, "kcal": 40}
+      ]
+    }
+  ]
+}
+```
+
+| Field | Required | Meaning |
+| --- | --- | --- |
+| `exercises` | yes | In the order they were done. They are placed back to back from `time`. |
+| `name`, `minutes` | yes (per exercise) | Exercise name and how long it took. |
+| `details` | no | Sets, reps, weight, distance, pace. Shown after the name. |
+| `kcal` | no | Energy for this exercise. Kept as written; never overridden by the tracker. |
+| `activity` | no | Health Connect exercise type (`RUNNING`, `RUNNING_TREADMILL`, `WALKING_TREADMILL`, `STRENGTH_TRAINING`, `BIKING_STATIONARY`, `FLEXIBILITY`, …). Picks the MET value and icon. |
+| `code`, `met` | no | A 2024 Compendium code, or a MET value, instead of `activity`. Default MET 4. |
+| `date` | no | `YYYY-MM-DD`. Default today. |
+| `time` | no | Start of the first exercise, `HH:MM`. Without it: the first tracker session that day, else 12:00. |
+| `id` | no | Your own id for the workout. Re-importing the same id skips it. |
+| `matchTracker` | no | `false` keeps the file away from tracker sessions. Default `true`. |
+
+### How it combines with the tracker
+
+* **Tracker session already in the app** (from the Health Connect workout
+  import): any session overlapping the workout (±30 min) is replaced. Its
+  calories are split across the exercises that have no `kcal`, in proportion
+  to MET × minutes. The preview says how many sessions it replaces.
+* **No tracker data yet**: exercises without `kcal` get a MET estimate
+  (MET × your weight × hours). When the tracker's session arrives later, the
+  Health Connect import folds its calories into those exercises instead of
+  adding a separate session.
+* Deleting an imported exercise works like deleting any activity.
+
 ## Generating the file with Claude
 
 Ask Claude to turn a day (or a sheet of logged rows) into this format. A

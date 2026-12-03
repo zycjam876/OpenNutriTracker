@@ -10,6 +10,7 @@ import 'package:opennutritracker/features/settings/domain/usecase/import_meals_c
 import 'package:opennutritracker/features/settings/domain/usecase/import_meals_json_usecase.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/import_recipes_csv_usecase.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/import_recipes_json_usecase.dart';
+import 'package:opennutritracker/features/settings/domain/usecase/import_workouts_json_usecase.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/settings_bloc.dart';
 
 part 'export_import_event.dart';
@@ -44,6 +45,10 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
   final ImportRecipesJsonUsecase _importRecipesJsonUsecase;
   final SettingsBloc _settingsBloc;
 
+  /// Food-log fork: workout log import. Optional so existing callers and
+  /// tests that build the bloc without it keep working.
+  final ImportWorkoutsJsonUsecase? _importWorkoutsJsonUsecase;
+
   ExportImportBloc(
     this._exportDataUsecase,
     this._importDataUsecase,
@@ -53,8 +58,52 @@ class ExportImportBloc extends Bloc<ExportImportEvent, ExportImportState> {
     this._downloadSampleJsonUsecase,
     this._importMealsJsonUsecase,
     this._importRecipesJsonUsecase,
-    this._settingsBloc,
-  ) : super(ExportImportInitial()) {
+    this._settingsBloc, {
+    ImportWorkoutsJsonUsecase? importWorkoutsJsonUsecase,
+  }) : _importWorkoutsJsonUsecase = importWorkoutsJsonUsecase,
+       super(ExportImportInitial()) {
+    on<ImportWorkoutsJsonEvent>((event, emit) async {
+      final usecase = _importWorkoutsJsonUsecase;
+      if (usecase == null) return;
+      try {
+        emit(ExportImportLoadingState());
+        final preview = await usecase.previewFromPickedFile();
+        if (preview == null) {
+          emit(ExportImportInitial());
+        } else if (preview.entries.isEmpty) {
+          emit(JsonImportErrorState(preview.messages));
+        } else {
+          emit(WorkoutImportPreviewState(preview));
+        }
+      } catch (e, stackTrace) {
+        _log.severe('Import workouts JSON failed', e, stackTrace);
+        emit(JsonImportErrorState([e.toString()]));
+      }
+    });
+
+    on<ConfirmImportWorkoutsJsonEvent>((event, emit) async {
+      final usecase = _importWorkoutsJsonUsecase;
+      if (usecase == null) return;
+      try {
+        emit(ExportImportLoadingState());
+        final result = await usecase.commitPreview(event.preview);
+        if (result.imported == 0) {
+          emit(JsonImportErrorState(result.errorMessages));
+        } else {
+          emit(
+            WorkoutImportResultState(
+              imported: result.imported,
+              replacedTrackerSessions: result.replacedTrackerSessions,
+              errorMessages: result.errorMessages,
+            ),
+          );
+        }
+      } catch (e, stackTrace) {
+        _log.severe('Import workouts JSON failed', e, stackTrace);
+        emit(JsonImportErrorState([e.toString()]));
+      }
+    });
+
     on<ExportDataEvent>((event, emit) async {
       try {
         emit(ExportImportLoadingState());

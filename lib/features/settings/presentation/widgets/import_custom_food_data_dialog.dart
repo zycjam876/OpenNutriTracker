@@ -8,7 +8,9 @@ import 'package:opennutritracker/features/diary/presentation/bloc/calendar_day_b
 import 'package:opennutritracker/features/diary/presentation/bloc/diary_bloc.dart';
 import 'package:opennutritracker/features/home/presentation/bloc/home_bloc.dart';
 import 'package:opennutritracker/features/recipes/presentation/bloc/recipes_bloc.dart';
+import 'package:opennutritracker/core/utils/json_workout_importer.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/import_meals_json_usecase.dart';
+import 'package:opennutritracker/features/settings/domain/usecase/import_workouts_json_usecase.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/export_import_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/widgets/export_import_error_text.dart';
 import 'package:opennutritracker/generated/l10n.dart';
@@ -165,6 +167,23 @@ class _ImportCustomFoodDataDialogState
                     );
                   } else if (state is JsonImportPreviewState) {
                     return _buildJsonPreview(context, state.preview);
+                  } else if (state is WorkoutImportPreviewState) {
+                    return _buildWorkoutPreview(context, state.preview);
+                  } else if (state is WorkoutImportResultState) {
+                    refreshScreens();
+                    final summary = state.errorMessages.isEmpty
+                        ? S.of(context).csvImportSuccessLabel(state.imported)
+                        : S
+                              .of(context)
+                              .csvImportPartialLabel(
+                                state.imported,
+                                state.errorMessages.length,
+                              );
+                    return _successColumnWithErrors(
+                      context,
+                      summary,
+                      state.errorMessages,
+                    );
                   } else if (state is JsonImportErrorState) {
                     return _errorColumnWithMessages(
                       context,
@@ -235,6 +254,13 @@ class _ImportCustomFoodDataDialogState
       TextButton(
         onPressed: () => _exportImportBloc.add(ImportMealsJsonEvent()),
         child: Text(S.of(context).importMealsJsonAction),
+      ),
+      Semantics(
+        identifier: 'import-workouts-json',
+        child: TextButton(
+          onPressed: () => _exportImportBloc.add(ImportWorkoutsJsonEvent()),
+          child: Text(S.of(context).importWorkoutsJsonAction),
+        ),
       ),
       TextButton(
         onPressed: () =>
@@ -457,6 +483,100 @@ class _ImportCustomFoodDataDialogState
               child: FilledButton(
                 onPressed: () =>
                     _exportImportBloc.add(ConfirmImportMealsJsonEvent(preview)),
+                child: Text(s.importAction),
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  /// Food-log fork: the exercises a workout file would write, in order,
+  /// with their time, minutes, calories and where the calories came from.
+  Widget _buildWorkoutPreview(
+    BuildContext context,
+    WorkoutImportPreview preview,
+  ) {
+    final s = S.of(context);
+    final textTheme = Theme.of(context).textTheme;
+    final localeTag = Localizations.localeOf(context).toLanguageTag();
+    final dateFormat = DateFormat.MMMd(localeTag).add_Hm();
+    String source(WorkoutImportEntry e) => switch (e.energySource) {
+      JsonWorkoutImporter.trackerMarker => s.importWorkoutsEnergyTracker,
+      JsonWorkoutImporter.givenMarker => s.importWorkoutsEnergyGiven,
+      _ => s.importWorkoutsEnergyEstimated,
+    };
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(s.importWorkoutsJsonPreviewLabel(preview.entries.length)),
+        if (preview.replacedTrackerSessions.isNotEmpty)
+          Padding(
+            padding: const EdgeInsets.only(top: 4),
+            child: Text(
+              s.importWorkoutsReplacesTrackerLabel(
+                preview.replacedTrackerSessions.length,
+              ),
+              style: textTheme.bodySmall,
+            ),
+          ),
+        const SizedBox(height: 8),
+        ConstrainedBox(
+          constraints: const BoxConstraints(maxHeight: 280),
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              for (final entry in preview.entries)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 8),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        entry.activity.physicalActivityEntity.specificActivity,
+                        style: textTheme.bodyMedium,
+                      ),
+                      Text(
+                        '${dateFormat.format(entry.activity.date)} · '
+                        '${entry.activity.duration.round()} min · '
+                        '${entry.activity.burnedKcal.round()} ${s.kcalLabel} '
+                        '(${source(entry)})',
+                        style: textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+        ),
+        for (final message in preview.messages)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Text(
+              message,
+              style: textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.error,
+              ),
+            ),
+          ),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            Semantics(
+              identifier: 'import-workouts-preview-cancel',
+              child: TextButton(
+                onPressed: () =>
+                    _exportImportBloc.add(ResetExportImportStateEvent()),
+                child: Text(s.dialogCancelLabel),
+              ),
+            ),
+            Semantics(
+              identifier: 'import-workouts-preview-confirm',
+              child: FilledButton(
+                onPressed: () => _exportImportBloc.add(
+                  ConfirmImportWorkoutsJsonEvent(preview),
+                ),
                 child: Text(s.importAction),
               ),
             ),

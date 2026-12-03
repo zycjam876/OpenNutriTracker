@@ -140,6 +140,7 @@ import 'package:opennutritracker/features/settings/domain/usecase/export_data_us
 import 'package:opennutritracker/features/settings/domain/usecase/import_data_usecase.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/import_meals_csv_usecase.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/import_meals_json_usecase.dart';
+import 'package:opennutritracker/features/settings/domain/usecase/import_workouts_json_usecase.dart';
 import 'package:opennutritracker/features/settings/domain/usecase/import_recipes_csv_usecase.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/custom_meals_bloc.dart';
 import 'package:opennutritracker/features/settings/presentation/bloc/export_import_bloc.dart';
@@ -330,6 +331,7 @@ Future<void> initLocator() async {
       locator(),
       locator(),
       locator(), // SettingsBloc: today's goals after an import (#1363)
+      importWorkoutsJsonUsecase: locator(),
     ),
   );
   // Lazy singleton: shared between RecipesPage's Custom Meals tab and the
@@ -500,6 +502,24 @@ Future<void> initLocator() async {
   );
   locator.registerLazySingleton<ImportWorkoutsUsecase>(
     () => ImportWorkoutsUsecase(
+      locator(),
+      locator(),
+      locator(),
+      locator(),
+      locator(),
+      locator(),
+      absorbTrackerSession: (workout, creditedKcal) =>
+          locator<ImportWorkoutsJsonUsecase>().absorbTrackerSession(
+            externalId: workout.id,
+            start: workout.start,
+            end: workout.end,
+            creditedKcal: creditedKcal,
+          ),
+    ),
+  );
+  locator.registerLazySingleton<ImportWorkoutsJsonUsecase>(
+    () => ImportWorkoutsJsonUsecase(
+      locator(),
       locator(),
       locator(),
       locator(),

@@ -536,6 +536,40 @@
       }
     }
   },
+  "importWorkoutsJsonAction": "Import workouts (json)",
+  "@importWorkoutsJsonAction": {
+    "description": "Button in the JSON import dialog that picks a workout log file."
+  },
+  "importWorkoutsJsonPreviewLabel": "Check these {count} exercises before importing:",
+  "@importWorkoutsJsonPreviewLabel": {
+    "description": "Heading above the exercises parsed from a workout JSON file, shown before anything is written.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importWorkoutsReplacesTrackerLabel": "Replaces {count} tracker session(s); their calories are split across these exercises.",
+  "@importWorkoutsReplacesTrackerLabel": {
+    "description": "Note in the workout import preview when tracker sessions from Health Connect will be combined with the file's exercises.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importWorkoutsEnergyTracker": "from tracker",
+  "@importWorkoutsEnergyTracker": {
+    "description": "Workout import preview: this exercise's calories are a share of the fitness tracker's measurement."
+  },
+  "importWorkoutsEnergyEstimated": "estimated",
+  "@importWorkoutsEnergyEstimated": {
+    "description": "Workout import preview: this exercise's calories are estimated from its MET value until tracker data arrives."
+  },
+  "importWorkoutsEnergyGiven": "from file",
+  "@importWorkoutsEnergyGiven": {
+    "description": "Workout import preview: this exercise's calories were written in the file."
+  },
   "importOffFetchFailedLabel": "{count} item(s) could not be fetched from OpenFoodFacts.",
   "importRecipeConfirmContent": "Import this recipe with {count} ingredient(s)?",
   "importRecipeErrorLabel": "Could not parse recipe code",
