@@ -45,6 +45,16 @@ jobs:
       - name: Setup Flutter + cache packages
         uses: ./.github/actions/setup-flutter-cache
 
+      - name: Cache Gradle
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: ${{ runner.os }}-gradle-${{ hashFiles('android/**/*.gradle*', 'android/**/gradle-wrapper.properties') }}
+          restore-keys: |
+            ${{ runner.os }}-gradle-
+
       - name: Generate .env
         # The upstream food database (Supabase) and crash reporting (Sentry)
         # keys belong to the upstream project. Stubs keep the build working;
@@ -82,8 +92,13 @@ jobs:
 
       - name: Build APK
         run: |
-          flutter build apk --release --flavor foodlog \
-            --build-number=${{ github.run_number }}
+          # Maven Central sometimes answers 429 to shared runners; one
+          # retry after a pause gets past it.
+          build() {
+            flutter build apk --release --flavor foodlog \
+              --build-number=${{ github.run_number }}
+          }
+          build || { sleep 60; build; }
           version=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')
           echo "APP_VERSION=$version" >> "$GITHUB_ENV"
           cp build/app/outputs/flutter-apk/app-foodlog-release.apk \
