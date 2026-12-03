@@ -1,8 +1,11 @@
 import 'dart:io';
 
 import 'package:logging/logging.dart';
+import 'package:opennutritracker/core/utils/fdc_api_key_storage.dart';
 import 'package:opennutritracker/core/utils/off_country.dart';
+import 'package:opennutritracker/features/add_meal/data/data_sources/fdc_data_source.dart';
 import 'package:opennutritracker/features/add_meal/data/data_sources/off_data_source.dart';
+import 'package:opennutritracker/features/add_meal/data/dto/fdc/fdc_const.dart';
 import 'package:opennutritracker/features/add_meal/data/data_sources/sp_food_data_source.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_entity.dart';
 import 'package:opennutritracker/features/add_meal/domain/entity/meal_portion_entity.dart';
@@ -32,7 +35,22 @@ class ProductsRepository {
   final OFFDataSource _offDataSource;
   final SpFoodDataSource _spBackendDataSource;
 
-  ProductsRepository(this._offDataSource, this._spBackendDataSource);
+  /// The direct FoodData Central path, used instead of the Supabase backend
+  /// whenever [_fdcApiKeyStorage] holds a key. Null in tests that only
+  /// exercise the backend path.
+  final FdcDataSource? _fdcDataSource;
+  final FdcApiKeyStorage? _fdcApiKeyStorage;
+  final Future<Map<String, bool>?> Function()? _foodSourceToggles;
+
+  ProductsRepository(
+    this._offDataSource,
+    this._spBackendDataSource, {
+    FdcDataSource? fdcDataSource,
+    FdcApiKeyStorage? fdcApiKeyStorage,
+    Future<Map<String, bool>?> Function()? foodSourceToggles,
+  }) : _fdcDataSource = fdcDataSource,
+       _fdcApiKeyStorage = fdcApiKeyStorage,
+       _foodSourceToggles = foodSourceToggles;
 
   Future<List<MealEntity>> getOFFProductsByString(String searchString) async {
     final offWordResponse = await _offDataSource.fetchSearchWordResults(
@@ -109,6 +127,10 @@ class ProductsRepository {
     String searchString, {
     bool forResolution = false,
   }) async {
+    final fdcKey = await _fdcApiKeyStorage?.read();
+    if (fdcKey != null && _fdcDataSource != null) {
+      return getFdcApiFoodsByString(searchString, apiKey: fdcKey);
+    }
     final spWordResponse = await _spBackendDataSource.fetchSearchWordResults(
       searchString,
       forResolution: forResolution,
@@ -140,6 +162,39 @@ class ProductsRepository {
       for (final meal in products)
         _decorate(meal, labels, portions),
     ];
+  }
+
+  /// Searches the public FoodData Central API with the user's own key,
+  /// limited to the FDC data types switched on in Settings → Food
+  /// databases (a type with no stored toggle counts as on).
+  Future<List<MealEntity>> getFdcApiFoodsByString(
+    String searchString, {
+    required String apiKey,
+  }) async {
+    final toggles = await _foodSourceToggles?.call();
+    bool enabled(String code) => toggles?[code] ?? true;
+    const brandedCode = 'fdc_branded';
+    final referenceTypes = [
+      for (final entry in FDCConst.fdcDataTypeBySourceCode.entries)
+        if (entry.key != brandedCode && enabled(entry.key)) entry.value,
+    ];
+    final brandedTypes = [
+      if (enabled(brandedCode)) FDCConst.fdcDataTypeBySourceCode[brandedCode]!,
+    ];
+    // Two searches rather than one: FDC ranks its ~2 million branded
+    // records together with the few thousand reference foods, so a single
+    // mixed page for "greek yogurt" is all branded products. The reference
+    // foods are what this tab is for (Open Food Facts covers products), so
+    // they come first and the branded page follows.
+    final source = _fdcDataSource!;
+    final (reference, branded) = await (
+      source.search(searchString, apiKey: apiKey, dataTypes: referenceTypes),
+      source.search(searchString, apiKey: apiKey, dataTypes: brandedTypes),
+    ).wait;
+    return [
+      ...reference,
+      ...branded,
+    ].map((food) => food.toMealEntity()).where(_keepIfConsistent).toList();
   }
 
   /// Applies whichever of the two lookups had something for this meal.
